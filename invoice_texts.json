@@ -1,0 +1,74 @@
+[
+  {
+    "id": 1,
+    "text": "INVOICE\nVendor: ABC Traders\nInvoice No: INV-1042\nDate: 26/11/2026\nItem: Office chairs x4\nTotal Amount: Rs 12,500.00\nPayment due in 30 days.",
+    "expected": {
+      "vendor": "ABC Traders",
+      "amount": 12500.0,
+      "date": "2026-11-26"
+    }
+  },
+  {
+    "id": 2,
+    "text": "Tax Invoice\nFrom: XYZ Supplies Pvt Ltd\nBill No 5521\n Dated 3rd December 2026\n Grand Total: ₹ 48750\nGST included.",
+    "expected": {
+      "vendor": "XYZ Supplies Pvt Ltd",
+      "amount": 48750.00,
+      "date": "2026-12-03"
+    }
+  },
+  {
+    "id": 3,
+    "text": "Hi team,\n\nPlease find the invoice from Multi Marketings for INR 8,500 dated 2026-11-04.\n\nThanks,\nPriya",
+    "expected": {
+      "vendor": "Multi Marketings",
+      "amount": 8500.0,
+      "date": "2026-11-04"
+    }
+  },
+  {
+    "id": 4,
+    "text": "BLUE STAR LTD\nInvoice #7788\nInvoice Date: Nov 7, 2026\nSubtotal 50,000.00\nGST 18% 9,000.00\nTotal Due: 59,000.00",
+    "expected": {
+      "vendor": "Blue Star Ltd",
+      "amount": 59000.0,
+      "date": "2026-11-07"
+    }
+  },
+  {
+    "id": 5,
+    "text": "Sri Lakshmi Agencies\nBill: 0091\nDate: 03/04/2026\nAmount payable: Rs. 2,300/-",
+    "expected": {
+      "vendor": "Sri Lakshmi Agencies",
+      "amount": 2300.0,
+      "date": "2026-04-03"
+    }
+  },
+  {
+    "id": 6,
+    "text": "Delta Logistics\nInvoice 3310\nDate: 12-11-2026\nDescription: freight charges for November\nAmount: to be confirmed",
+    "expected": {
+      "vendor": "Delta Logistics",
+      "amount": null,
+      "date": "2026-11-12"
+    }
+  },
+  {
+    "id": 7,
+    "text": "From: Nova Stationers\nSubject: Invoice 6620\n\nPlease pay Rs 1,250 against our invoice dated 20 Nov 2026 for stationery supplies.",
+    "expected": {
+      "vendor": "Nova Stationers",
+      "amount": 1250.0,
+      "date": "2026-11-20"
+    }
+  },
+  {
+    "id": 8,
+    "text": "Orbit Electronics\nInvoice No. OE-901\nDate: 15 November 2026\nTotal: $ 320.50 USD",
+    "expected": {
+      "vendor": "Orbit Electronics",
+      "amount": 320.5,
+      "date": "2026-11-15"
+    }
+  }
+]

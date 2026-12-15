@@ -1,0 +1,29 @@
+import json
+import requests
+
+URL = "http://127.0.0.1:8000/extract"
+
+with open("invoice_texts.json", encoding="utf-8") as f:
+    invoices = json.load(f)
+
+results = []
+total_points = 0
+for item in invoices:
+    try:
+        r = requests.post(URL, json={"text": item["text"]}, timeout=60)
+        r.raise_for_status()
+        result = r.json()
+    except requests.exceptions.RequestException as e:
+        print(f"Invoice {item['id']}: request failed - {e}")
+        continue
+    expected = item["expected"]
+    points = 0
+    if str(result.get("vendor") or "").lower() == str(expected["vendor"]).lower():
+        points += 1
+    if result.get("amount") == expected["amount"]:
+        points += 1
+    if result.get("date") == expected["date"]:
+        points += 1
+    total_points += points
+    print(f"Invoice {item['id']}: {points}/3  {result}")
+print(f"Total: {total_points}/{3 * len(invoices)}")
