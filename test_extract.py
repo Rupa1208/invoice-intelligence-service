@@ -1,7 +1,11 @@
+import os
 import json
 import requests
+from dotenv import load_dotenv
 
+load_dotenv(override=True)
 URL = "http://127.0.0.1:8000/extract"
+HEADERS = {"X-API-Key": os.getenv("SERVICE_API_KEY", "")}
 
 with open("invoice_texts.json", encoding="utf-8") as f:
     invoices = json.load(f)
@@ -10,7 +14,7 @@ results = []
 total_points = 0
 for item in invoices:
     try:
-        r = requests.post(URL, json={"text": item["text"]}, timeout=60)
+        r = requests.post(URL, json={"text": item["text"]},headers=HEADERS, timeout=60)
         r.raise_for_status()
         result = r.json()
     except requests.exceptions.RequestException as e:
