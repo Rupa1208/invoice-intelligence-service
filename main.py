@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 from extraction import extract_invoice, LLMError
+import secrets
 
 app = FastAPI(title="Invoice Intelligence Service")
 
@@ -23,6 +24,7 @@ class ExtractResponse(BaseModel):
     amount: float | None
     date: str | None
     needs_review: bool
+    review_reasons: list[str] = []
 
 @app.get("/health")
 def health():

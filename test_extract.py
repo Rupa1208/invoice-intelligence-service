@@ -4,7 +4,8 @@ import requests
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
-URL = "http://127.0.0.1:8000/extract"
+URL = (""
+       "extract")
 HEADERS = {"X-API-Key": os.getenv("SERVICE_API_KEY", "")}
 
 with open("invoice_texts.json", encoding="utf-8") as f:

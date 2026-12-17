@@ -64,16 +64,34 @@ def is_bad_date(value):
     except (ValueError, TypeError):
         return True
 
+HIGH_VALUE_LIMIT = 100000   # change to your own threshold
+
 def extract_invoice(text):
     result = parse_reply(ask_llm(PROMPT.format(text=text)))
     vendor = result.get("vendor") or None
     amount = result.get("amount")
     date = result.get("date")
-    needs_review = (not result or vendor is None
-                    or is_bad_amount(amount) or is_bad_date(date))
+
+    reasons = []
+    if not result:
+        reasons.append("EMPTY_OR_BAD_JSON")
+    if vendor is None:
+        reasons.append("MISSING_VENDOR")
+    if amount is None:
+        reasons.append("MISSING_OR_BAD_AMOUNT")
+    elif amount <= 0:
+        reasons.append("INVALID_AMOUNT")
+    elif amount > HIGH_VALUE_LIMIT:
+        reasons.append("HIGH_VALUE")
+    if date is None:
+        reasons.append("MISSING_OR_BAD_DATE")
+    elif datetime.strptime(date, "%Y-%m-%d").date() > datetime.now().date():
+        reasons.append("FUTURE_DATE")
+
     return {
         "vendor": vendor,
-        "amount": None if is_bad_amount(amount) else float(amount),
-        "date": None if is_bad_date(date) else date,
-        "needs_review": needs_review,
+        "amount": amount,
+        "date": date,
+        "needs_review": bool(reasons),
+        "review_reasons": reasons,
     }
