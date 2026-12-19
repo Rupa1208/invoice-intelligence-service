@@ -25,6 +25,8 @@ class ExtractResponse(BaseModel):
     date: str | None
     needs_review: bool
     review_reasons: list[str] = []
+    subtotal: float | None = None
+    tax: float | None = None
 
 @app.get("/health")
 def health():
