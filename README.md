@@ -1,74 +1,34 @@
-# AI Invoice-to-Case Assistant
-
-An Appian workflow plus a FastAPI service that extracts invoice fields with an LLM and flags invoices that need human review.
-
 ## Architecture
 
-1. An Appian process sends invoice text to `POST /extract` on this service (hosted on Render) with an API key.
-2. The service calls an LLM (Groq, `openai/gpt-oss-20b`) and returns vendor, amount, date, subtotal, tax, `needs_review` and `review_reasons`.
-3. Appian creates a case and routes it by amount and review status.
-
-**Who does what**
-- Python: extraction, retries, review rules, tests.
-- Appian: workflow, amount routing (Auto-Approved, Manager Approval, Finance Approval), human review.
-
-## Endpoints
-
-- `GET /health`: no key needed.
-- `POST /extract`: requires header `X-API-Key`.
-  - 200: returns `vendor`, `amount`, `date` (YYYY-MM-DD), `subtotal`, `tax`, `needs_review`, `review_reasons`
-  - 401: wrong or missing key
-  - 502: LLM call failed
-
-## Review reasons
-
-Decided in Python, never by the LLM.
-
-| Reason | Meaning |
-|---|---|
-| EMPTY_OR_BAD_JSON | LLM reply was empty or not valid JSON |
-| MISSING_VENDOR | No vendor found |
-| MISSING_OR_BAD_AMOUNT | Amount missing or not a number |
-| INVALID_AMOUNT | Amount is 0 or negative |
-| MISSING_OR_BAD_DATE | Date missing or not parseable |
-| FUTURE_DATE | Invoice date is in the future |
-| TOTAL_MISMATCH | Subtotal + tax differs from total (tolerance 1) |
-
-## Failure handling
-
-- LLM call: up to 3 attempts with backoff on 429, 5xx and timeouts. No retry on other 4xx. Timeout is 15 seconds.
-- Empty or bad JSON from the LLM: retried once, then flagged `EMPTY_OR_BAD_JSON`.
-- If the LLM call still fails, the API returns 502 and Appian creates a placeholder case with status Needs Review.
-
-## Environment variables
-
-Set these in `.env` locally or in the Render dashboard. Never commit values.
-
-- `GROQ_API_KEY`
-- `GROQ_MODEL`
-- `SERVICE_API_KEY`
-
-## Run locally
-
-```bash
-pip install -r requirements-dev.txt
-uvicorn main:app --reload
+```mermaid
+flowchart LR
+  A[PDF upload] --> B[Appian classification skill]
+  B -->|Invoice| C[Appian extraction skill]
+  B -->|Other| H[Needs Review]
+  C --> D[Appian rules: blank fields, low confidence, duplicates]
+  D -->|flagged| E[Python /review: AI summary and suggested action]
+  D --> F[Case created, routed by amount]
+  E --> F
+  F --> G[Review or Manager / Finance approval]
 ```
 
-## Run tests
+**Appian:** classification and extraction (AI skills), validation rules (blank fields, low confidence, duplicate check), routing by amount, review and approval.
 
-```bash
-pytest
-```
+**Python (FastAPI on Render):** `/review` writes an explanation and a suggested action for flagged cases. `/extract` (LLM text extraction with review rules) is kept as a fallback.
 
-Tests mock the LLM, so they run offline and need no API keys.
+## POST /review
 
-## Known limitations
+Requires header `X-API-Key`.
+- Request: vendor, amount, date, invoice number, subtotal, tax, review reasons.
+- Response: `summary` (1-2 sentences) and `suggested_action` (`approve`, `reject`, `ask_vendor`, `escalate`).
+- The LLM only explains. The review reasons come from Appian.
+- If the LLM fails or returns an invalid reply, the response is `summary: null` and `suggested_action: "manual_review"`.
 
-- An invoice with a discount gives a false `TOTAL_MISMATCH`.
-- No currency check.
-- Render free tier has a slow first call after idle (cold start).
+## Failure handling (Appian side)
 
-## Stack
+If the `/review` call fails, the case is still created, with a blank summary and `manual_review`.
 
-Appian Community Edition, Python, FastAPI, Groq, Render, pytest.
+## Limitations
+
+- Appian Community Edition has no text-based AI, so documents are PDFs.
+- Render free tier has a slow first call after idle.
