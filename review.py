@@ -1,45 +1,46 @@
-from datetime import datetime
 
-def format_amount(value):
-    if isinstance(value, bool):
-        return None
+import json
+from llm import ask_llm
+
+ALLOWED_ACTIONS = {"approve", "reject", "ask_vendor", "escalate"}
+FALLBACK_EXPLANATION = {
+    "summary": None,
+    "suggested_action": "manual_review",
+}
+
+def explain_case(vendor, amount, date,invoice_number,sub_total, review_reasons,tax):
+    prompt = f"""
+You are an invoice review assistant. Explain the invoice review status in 1-2 sentences based ONLY on these facts:
+Here amount=subtotal+tax.
+- Vendor: {vendor}
+- Amount: {amount}
+- Date: {date}
+- Invoice Number:{invoice_number}
+- Sub Total: {sub_total},
+- Tax:{tax},
+- Review reasons: {review_reasons}
+
+Return ONLY valid JSON with two keys:
+- "summary": a 1-2 sentence explanation
+- "suggested_action": one of "approve", "reject", "ask_vendor", "escalate"
+""".strip()
+
     try:
-        return float(value)
-    except (ValueError, TypeError):
-        return None
+        raw_reply = ask_llm(prompt)
+        data = json.loads(raw_reply)
+    except Exception:
+        return FALLBACK_EXPLANATION.copy()
 
-def format_date(value):
-    if isinstance(value, datetime):
-        return value
-    try:
-        return datetime.strptime(value, "%Y-%m-%d")
-    except (ValueError, TypeError):
-        return None
+    if not isinstance(data, dict):
+        return FALLBACK_EXPLANATION.copy()
 
-def check_fields( vendor,amount, date, subtotal, tax):
-    reasons=[]
-    if vendor is None:
-        reasons.append("MISSING_VENDOR")
+    summary = data.get("summary")
+    suggested_action = data.get("suggested_action")
 
-    parsed_amount = format_amount(amount)
-    if parsed_amount is None:
-        reasons.append("MISSING_OR_BAD_AMOUNT")
-    elif parsed_amount <= 0:
-        reasons.append("INVALID_AMOUNT")
+    if not isinstance(summary, str) or not summary.strip() or suggested_action not in ALLOWED_ACTIONS:
+        return FALLBACK_EXPLANATION.copy()
 
-    parsed_date = format_date(date)
-    if parsed_date is None:
-        reasons.append("MISSING_OR_BAD_DATE")
-    elif parsed_date.date() > datetime.now().date():
-        reasons.append("FUTURE_DATE")
-
-    parsed_subtotal = format_amount(subtotal)
-    parsed_tax = format_amount(tax)
-    if None not in (parsed_subtotal, parsed_tax, parsed_amount) and abs(
-            parsed_subtotal + parsed_tax - parsed_amount
-    ) > 1:
-        reasons.append("TOTAL_MISMATCH")
-
-
-    return reasons
-
+    return {
+        "summary": summary.strip(),
+        "suggested_action": suggested_action,
+    }

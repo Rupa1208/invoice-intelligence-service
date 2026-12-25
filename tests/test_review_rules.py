@@ -1,4 +1,4 @@
-from review import check_fields
+from extraction import check_fields
 from datetime import datetime
 
 def test_missing_vendor():

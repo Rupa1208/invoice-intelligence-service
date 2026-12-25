@@ -1,11 +1,8 @@
-import os, json
+import json
 from datetime import datetime
-from dotenv import load_dotenv
-import time
-from openai import OpenAI, RateLimitError, APITimeoutError, APIConnectionError, APIStatusError
-from review import check_fields
 
-load_dotenv(override=True)
+from llm import ask_llm
+
 
 PROMPT = """You extract data from invoice text.
 Return ONLY a JSON object, with no explanation and no markdown, in exactly this shape:
@@ -21,36 +18,8 @@ Rules:
 Invoice text:
 {text}"""
 
-class LLMError(Exception):
-    pass
 
-def ask_llm(prompt, attempts=3):
-    api_key = os.getenv("GROQ_API_KEY")
-    model = os.getenv("GROQ_MODEL")
-    if not api_key or not model:
-        raise LLMError("GROQ_API_KEY or GROQ_MODEL is missing")
-    client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=api_key,
-                    timeout=15, max_retries=0)
-    last = None
-    for attempt in range(attempts):
-        try:
-            response = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                response_format={"type": "json_object"},
-            )
-            return response.choices[0].message.content
-        except (RateLimitError, APITimeoutError, APIConnectionError) as e:
-            last = e
-        except APIStatusError as e:
-            if e.status_code < 500:
-                raise LLMError(str(e))
-            last = e
-        except Exception as e:
-            raise LLMError(str(e))
-        print(f"LLM retry {attempt + 1}/{attempts}: {last}")
-        time.sleep(2 ** attempt)   # 1s, 2s, 4s
-    raise LLMError(f"LLM failed after {attempts} attempts: {last}")
+
 
 def parse_reply(reply):
     if not reply:
@@ -85,6 +54,32 @@ def format_date(value):
         return datetime.strptime(value, "%Y-%m-%d")
     except (ValueError, TypeError):
         return None
+
+def check_fields( vendor,amount, date, subtotal, tax):
+    reasons=[]
+    if vendor is None:
+        reasons.append("MISSING_VENDOR")
+
+    parsed_amount = format_amount(amount)
+    if parsed_amount is None:
+        reasons.append("MISSING_OR_BAD_AMOUNT")
+    elif parsed_amount <= 0:
+        reasons.append("INVALID_AMOUNT")
+
+    parsed_date = format_date(date)
+    if parsed_date is None:
+        reasons.append("MISSING_OR_BAD_DATE")
+    elif parsed_date.date() > datetime.now().date():
+        reasons.append("FUTURE_DATE")
+
+    parsed_subtotal = format_amount(subtotal)
+    parsed_tax = format_amount(tax)
+    if None not in (parsed_subtotal, parsed_tax, parsed_amount) and abs(
+            parsed_subtotal + parsed_tax - parsed_amount
+    ) > 1:
+        reasons.append("TOTAL_MISMATCH")
+
+    return reasons
 
 def extract_invoice(text):
     result = get_result(text)

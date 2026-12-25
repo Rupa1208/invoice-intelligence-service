@@ -2,8 +2,9 @@ import os
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
-from extraction import extract_invoice, LLMError
-from review import check_fields
+from extraction import extract_invoice
+from llm import LLMError
+from review import explain_case
 
 app = FastAPI(title="Invoice Intelligence Service")
 
@@ -17,11 +18,7 @@ def verify_api_key(api_key: str | None = Security(api_key_header)):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
 class ExtractRequest(BaseModel):
-    vendor: str | None
-    amount: float | None
-    date: str | None
-    subtotal: float | None = None
-    tax: float | None = None
+    text: str | None
 
 class ExtractResponse(BaseModel):
     vendor: str | None
@@ -38,10 +35,12 @@ class ReviewRequest(BaseModel):
     date: str | None = None
     subtotal: float | None = None
     tax: float | None = None
+    invoiceNumber: str | None = None
+    review_reasons: list[str]
 
 class ReviewResponse(BaseModel):
-    needsReview: bool
-    reviewReasons: list[str]
+    summary: str | None
+    suggested_action: str
 
 
 @app.get("/health")
@@ -58,15 +57,17 @@ def extract(request: ExtractRequest):
 
 @app.post("/review", response_model=ReviewResponse,dependencies=[Security(verify_api_key)])
 def review(request: ReviewRequest):
-    reasons = check_fields(
+    result = explain_case(
         vendor=request.vendor,
         amount=request.amount,
         date=request.date,
-        subtotal=request.subtotal,
+        sub_total=request.subtotal,
+        invoice_number=request.invoiceNumber,
         tax=request.tax,
+        review_reasons=request.review_reasons
     )
     return ReviewResponse(
-        needsReview=len(reasons) > 0,
-        reviewReasons=reasons
+        summary=result["summary"],
+        suggested_action=result["suggested_action"],
     )
 
