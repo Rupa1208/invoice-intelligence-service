@@ -36,7 +36,7 @@ class ReviewRequest(BaseModel):
     subtotal: float | None = None
     tax: float | None = None
     invoiceNumber: str | None = None
-    review_reasons: list[str]
+    review_reasons: str | None = None
 
 class ReviewResponse(BaseModel):
     summary: str | None

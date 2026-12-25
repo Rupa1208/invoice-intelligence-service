@@ -30,7 +30,7 @@ def test_explain_clean_case(monkeypatch):
         date="2025-01-15",
         invoice_number="INV-1001",
         sub_total=100.0,
-        review_reasons=[],
+        review_reasons=None,
         tax=10.0
     )
     assert result["summary"] == "All invoice fields are valid and totals match."
@@ -46,7 +46,7 @@ def test_empty_or_bad_json(monkeypatch):
     date="2025-01-15",
     invoice_number="INV-1002",
     sub_total=100.0,
-    review_reasons=["MISSING_VENDOR"],
+    review_reasons="MISSING_VENDOR",
     tax=10.0)
     assert result["summary"] is None
     assert result["suggested_action"] == "manual_review"
@@ -68,7 +68,7 @@ def test_explain_invalid_action(monkeypatch):
         date="2025-01-15",
         invoice_number="INV-1003",
         sub_total=100.0,
-        review_reasons=["TOTAL_MISMATCH"],
+        review_reasons="TOTAL_MISMATCH",
         tax=10.0
     )
     assert result["summary"] is None
@@ -86,7 +86,7 @@ def test_review_wrong_api_key(monkeypatch):
         "date": "2025-01-15",
         "invoice_number": "INV-1001",
         "sub_total": 100.0,
-        "review_reasons": [],
+        "review_reasons": None,
         "tax": 10.0,
     }
     response = client.post(
