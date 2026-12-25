@@ -3,7 +3,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 import time
 from openai import OpenAI, RateLimitError, APITimeoutError, APIConnectionError, APIStatusError
-
+from review import check_fields
 
 load_dotenv(override=True)
 
@@ -79,6 +79,8 @@ def get_result(text):
     return {}
 
 def format_date(value):
+    if isinstance(value, datetime):
+        return value
     try:
         return datetime.strptime(value, "%Y-%m-%d")
     except (ValueError, TypeError):
@@ -95,18 +97,7 @@ def extract_invoice(text):
     reasons = []
     if not result:
         reasons.append("EMPTY_OR_BAD_JSON")
-    if vendor is None:
-        reasons.append("MISSING_VENDOR")
-    if amount is None:
-        reasons.append("MISSING_OR_BAD_AMOUNT")
-    elif amount <= 0:
-        reasons.append("INVALID_AMOUNT")
-    if date is None:
-        reasons.append("MISSING_OR_BAD_DATE")
-    elif date.date() > datetime.now().date():
-        reasons.append("FUTURE_DATE")
-    if None not in (subtotal, tax, amount) and abs(subtotal + tax - amount) > 1:
-        reasons.append("TOTAL_MISMATCH")
+    reasons.extend(check_fields(vendor,amount, date, subtotal, tax))
     return {
         "vendor": vendor,
         "amount": amount,

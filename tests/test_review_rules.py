@@ -1,99 +1,78 @@
-import json
-import extraction
-from extraction import extract_invoice
+from review import check_fields
+from datetime import datetime
+
+def test_missing_vendor():
+    review_reasons=check_fields(
+        vendor=None,
+        amount=100.0,
+        date=datetime(2025, 1, 1),
+        subtotal=90.0,
+        tax=10.0,
+    )
+    assert "MISSING_VENDOR" in review_reasons
 
 
-def mock_llm(monkeypatch, payload):
-    """Helper to replace extraction.ask_llm with a fixed return string."""
-    if isinstance(payload, str):
-        monkeypatch.setattr(extraction, "ask_llm", lambda text: payload)
-    else:
-        monkeypatch.setattr(extraction, "ask_llm", lambda text: json.dumps(payload))
+def test_missing_or_bad_amount():
+    review_reasons = check_fields(
+        vendor="ABC",
+        amount="Not a number",
+        date=datetime(2025, 1, 1),
+        subtotal=90.0,
+        tax=10.0,
+    )
+    assert "MISSING_OR_BAD_AMOUNT" in review_reasons
 
 
-def test_empty_or_bad_json(monkeypatch):
-    mock_llm(monkeypatch, "not valid json")
-    result = extract_invoice("Sample invoice text")
-    assert "EMPTY_OR_BAD_JSON" in result["review_reasons"]
-    assert result["needs_review"] is True
+def test_invalid_amount():
+    review_reasons = check_fields(
+        vendor="ABC",
+        amount=0,
+        date=datetime(2025, 1, 1),
+        subtotal=90.0,
+        tax=10.0,
+    )
+    assert "INVALID_AMOUNT" in review_reasons
 
 
-def test_missing_vendor(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": None,
-        "amount": 100.0,
-        "date": "2024-01-15"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert "MISSING_VENDOR" in result["review_reasons"]
-    assert result["needs_review"] is True
+def test_missing_or_bad_date():
+    review_reasons = check_fields(
+        vendor="ABC",
+        amount=0,
+        date="Invalid Date",
+        subtotal=90.0,
+        tax=10.0,
+    )
+    assert "MISSING_OR_BAD_DATE" in review_reasons
 
 
-def test_missing_or_bad_amount(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": "Acme Corp",
-        "amount": "not_a_number",
-        "date": "2024-01-15"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert "MISSING_OR_BAD_AMOUNT" in result["review_reasons"]
-    assert result["needs_review"] is True
+def test_future_date():
+    review_reasons = check_fields(
+        vendor="ABC",
+        amount=100,
+        date=datetime(2027, 1, 1),
+        subtotal=90.0,
+        tax=10.0,
+    )
+    assert "FUTURE_DATE" in review_reasons
 
 
-def test_invalid_amount(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": "Acme Corp",
-        "amount": 0,
-        "date": "2024-01-15"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert "INVALID_AMOUNT" in result["review_reasons"]
-    assert result["needs_review"] is True
+def test_total_mismatch():
+    review_reasons = check_fields(
+        vendor='ABC',
+        amount=150,
+        date=datetime(2025, 1, 1),
+        subtotal=100.0,
+        tax=10.0,
+    )
+    assert "TOTAL_MISMATCH" in review_reasons
 
 
-def test_missing_or_bad_date(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": "Acme Corp",
-        "amount": 100.0,
-        "date": "invalid-date"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert "MISSING_OR_BAD_DATE" in result["review_reasons"]
-    assert result["needs_review"] is True
-
-
-def test_future_date(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": "Acme Corp",
-        "amount": 100.0,
-        "date": "2099-12-31"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert "FUTURE_DATE" in result["review_reasons"]
-    assert result["needs_review"] is True
-
-
-def test_total_mismatch(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": "Acme Corp",
-        "subtotal": 100.0,
-        "tax": 10.0,
-        "amount": 150.0,  # 100 + 10 != 150
-        "date": "2024-01-15"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert "TOTAL_MISMATCH" in result["review_reasons"]
-    assert result["needs_review"] is True
-
-
-def test_clean_invoice(monkeypatch):
-    mock_llm(monkeypatch, {
-        "vendor": "Acme Corp",
-        "subtotal": 100.0,
-        "tax": 10.0,
-        "amount": 110.0,
-        "date": "2024-01-15"
-    })
-    result = extract_invoice("Sample invoice text")
-    assert result["needs_review"] is False
-    assert result["review_reasons"] == []
+def test_clean_invoice():
+    review_reasons = check_fields(
+        vendor='ABC',
+        amount=150,
+        date=datetime(2025, 1, 1),
+        subtotal=140.0,
+        tax=10.0,
+    )
+    assert review_reasons==[]

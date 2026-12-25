@@ -1,9 +1,9 @@
 import os
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from extraction import extract_invoice, LLMError
-import secrets
+from review import check_fields
 
 app = FastAPI(title="Invoice Intelligence Service")
 
@@ -17,7 +17,11 @@ def verify_api_key(api_key: str | None = Security(api_key_header)):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
 class ExtractRequest(BaseModel):
-    text: str = Field(min_length=1)
+    vendor: str | None
+    amount: float | None
+    date: str | None
+    subtotal: float | None = None
+    tax: float | None = None
 
 class ExtractResponse(BaseModel):
     vendor: str | None
@@ -27,6 +31,18 @@ class ExtractResponse(BaseModel):
     review_reasons: list[str] = []
     subtotal: float | None = None
     tax: float | None = None
+
+class ReviewRequest(BaseModel):
+    vendor: str | None = None
+    amount: float | None = None
+    date: str | None = None
+    subtotal: float | None = None
+    tax: float | None = None
+
+class ReviewResponse(BaseModel):
+    needsReview: bool
+    reviewReasons: list[str]
+
 
 @app.get("/health")
 def health():
@@ -39,3 +55,18 @@ def extract(request: ExtractRequest):
     except LLMError as e:
         print("LLM error:", e)
         raise HTTPException(status_code=502, detail="The language model call failed. Please retry.")
+
+@app.post("/review", response_model=ReviewResponse,dependencies=[Security(verify_api_key)])
+def review(request: ReviewRequest):
+    reasons = check_fields(
+        vendor=request.vendor,
+        amount=request.amount,
+        date=request.date,
+        subtotal=request.subtotal,
+        tax=request.tax,
+    )
+    return ReviewResponse(
+        needsReview=len(reasons) > 0,
+        reviewReasons=reasons
+    )
+
